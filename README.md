@@ -92,7 +92,6 @@ A *Constant* timing mode (Settings → Conversion) is available as a fallback if
 src/TeamsLoopBGSwap.Core     netstandard2.0: models, repositories, services (Teams discovery, FFmpeg, conversion, backups)
 src/TeamsLoopBGSwap.App      net48 WPF app: WPF UI, MVVM (CommunityToolkit.Mvvm), Generic Host DI, Costura.Fody
 tests/TeamsLoopBGSwap.Core.Tests  xUnit v3 unit tests and real-FFmpeg conversion tests
-PLAN.md                      design notes and decisions
 ```
 
 ## License
