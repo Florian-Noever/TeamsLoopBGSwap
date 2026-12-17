@@ -1,0 +1,30 @@
+name: CI
+
+# Pushes run only for main, so a pull request runs once.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    uses: Florian-Noever/Florian-Noever/.github/workflows/dotnet-framework-ci.yml@v1
+    with:
+      project-path: src/TeamsLoopBGSwap.App/TeamsLoopBGSwap.App.csproj
+
+  automerge:
+    needs: [test, build]
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: Florian-Noever/Florian-Noever/.github/workflows/dependabot-automerge.yml@v1

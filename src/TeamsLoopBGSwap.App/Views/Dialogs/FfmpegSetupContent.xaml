@@ -1,0 +1,49 @@
+<UserControl
+    x:Class="TeamsLoopBGSwap.App.Views.Dialogs.FfmpegSetupContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    MaxWidth="540">
+    <StackPanel>
+        <TextBlock TextWrapping="Wrap">
+            TeamsLoopBGSwap uses FFmpeg, a free media tool, to turn videos and animated images into the MP4 format Teams plays.
+            It isn't bundled with the app: install it once and it's found automatically.
+        </TextBlock>
+        <TextBlock
+            x:Name="WingetHint"
+            Margin="0,12,0,0"
+            Style="{StaticResource SecondaryText}"
+            Text="“Install with winget” opens a console window that runs this command and closes by itself when it's done:" />
+        <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="CommandText"
+                Grid.Column="0"
+                VerticalContentAlignment="Center"
+                AutomationProperties.Name="winget command"
+                FontFamily="{StaticResource MonospaceFont}"
+                IsReadOnly="True" />
+            <ui:Button
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                AutomationProperties.Name="Copy command"
+                Click="OnCopyClick"
+                Icon="{ui:SymbolIcon Copy24}"
+                ToolTip="Copy command" />
+        </Grid>
+        <TextBlock
+            x:Name="WingetMissing"
+            Margin="0,12,0,0"
+            Style="{StaticResource SecondaryText}"
+            Text="winget isn't available on this PC. Install FFmpeg yourself, then use “Locate ffmpeg.exe…”."
+            Visibility="Collapsed" />
+        <ui:HyperlinkButton
+            Margin="0,8,0,0"
+            Padding="0"
+            Content="Download FFmpeg manually from ffmpeg.org"
+            NavigateUri="https://ffmpeg.org/download.html" />
+    </StackPanel>
+</UserControl>

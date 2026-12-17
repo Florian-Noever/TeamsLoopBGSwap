@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TeamsLoopBGSwap.App/TeamsLoopBGSwap.App.csproj" />
+    <Project Path="src/TeamsLoopBGSwap.Core/TeamsLoopBGSwap.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TeamsLoopBGSwap.Core.Tests/TeamsLoopBGSwap.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>
