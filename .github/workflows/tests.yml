@@ -3,10 +3,6 @@ name: Tests
 on:
   workflow_call:
 
-env:
-  DOTNET_NOLOGO: "true"
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
-
 jobs:
   test:
     name: Test with FFmpeg
@@ -19,11 +15,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: Florian-Noever/Florian-Noever/.github/actions/setup-dotnet@v1
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
 
       - name: Install FFmpeg
         run: choco install ffmpeg -y --no-progress
 
+      - name: Build
+        shell: pwsh
+        run: |
+          msbuild tests/TeamsLoopBGSwap.Core.Tests/TeamsLoopBGSwap.Core.Tests.csproj -restore -p:Configuration=Release -nodeReuse:false -nologo -clp:ForceConsoleColor
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed with exit code $LASTEXITCODE." }
+
       - name: Test
-        run: dotnet test --project tests/TeamsLoopBGSwap.Core.Tests -c Release
+        shell: pwsh
+        run: |
+          ./tests/TeamsLoopBGSwap.Core.Tests/bin/Release/net48/TeamsLoopBGSwap.Core.Tests.exe
+          if ($LASTEXITCODE -ne 0) { throw "The tests failed with exit code $LASTEXITCODE." }

@@ -4,7 +4,7 @@
 >
 > Status, 17 Dec 2026: **version 1.0.5.**
 >
-> - The Core library and its 91 tests pass on Linux with FFmpeg 6.1 and 9.1, both on .NET 10 and on .NET Framework 4.8 under Mono. Animated WebP needs FFmpeg 9.
+> - The Core library and its 91 tests pass on Linux with FFmpeg 6.1 and 9.1, on .NET Framework 4.8 (under Mono there). Animated WebP needs FFmpeg 9.
 > - The WPF app compiles in Release with analyzers on and warnings treated as errors.
 > - It has **not been run on Windows yet** (see §9).
 
@@ -22,7 +22,7 @@
 Changes compared with the first plan:
 
 - **FFMpegCore is not used.** CliWrap starts ffmpeg/ffprobe, and the ffprobe JSON is parsed with source-generated System.Text.Json. Exact control of the filter graph and timing flags mattered more than a wrapper.
-- **Core targets netstandard2.0**, not net48. The WPF app is still net48, and the tests run on net48 and net10.0 on Windows (net10.0 only elsewhere).
+- **Core targets netstandard2.0**, not net48. The WPF app is still net48, and so are the tests, so they run on the same runtime as the app.
 - **The exact-timing recipe changed** after testing real FFmpeg (§5).
 
 ## 2. What we know about Teams
@@ -83,7 +83,7 @@ tests/TeamsLoopBGSwap.Core.Tests (xUnit v3 on Microsoft Testing Platform, NSubst
 
 **Build settings**
 
-- .NET 10 SDK (the LTS, as in the other Florian-Noever repositories, whose shared CI installs it) with `LangVersion latest` (C# 14), nullable, implicit usings and `AnalysisLevel latest-recommended`.
+- Everything targets .NET Framework 4.8 (the Core library netstandard2.0). The .NET 10 SDK is only the build tool that SDK-style projects need: Visual Studio 2026 includes it, and `global.json` pins it as Cursor-Installer-Creator does. `LangVersion latest` (C# 14), nullable, implicit usings and `AnalysisLevel latest-recommended`.
 - Warnings are errors in Release.
 - PDBs are embedded, `EnableWindowsTargeting` lets the app build off Windows, and the solution is a `.slnx` with Central Package Management.
 
@@ -216,14 +216,14 @@ The UI follows the preview without the Teams-running parts.
 - Animated AVIF (20/50/100/150/1000 ms) keeps its exact frame durations on FFmpeg 6.1 and 9.1.
 - In a transparent AVIF, the transparent areas take the background colour (white in the test), not the magenta stored under them.
 
-The same tests also run on net48. On Linux this works under Mono 6.8 when built with `-p:IncludeNetFramework=true`: 91 passed with FFmpeg 9.1, and 89 passed with 2 skipped with FFmpeg 6.1 (animated WebP needs FFmpeg 9). This run catches bugs that only happen on .NET Framework. With the 1.0.2 `PipeTarget.Merge` code put back, the four conversion tests fail with the `NotSupportedException` users saw.
+The tests target net48 only, like the app. On Linux they run under Mono 6.8: 91 passed with FFmpeg 9.1, and 89 passed with 2 skipped with FFmpeg 6.1 (animated WebP needs FFmpeg 9). This run catches bugs that only happen on .NET Framework. With the 1.0.2 `PipeTarget.Merge` code put back, the four conversion tests fail with the `NotSupportedException` users saw.
 
 ## 9. Verification on Windows
 
 Done:
 
 - [x] The owner ran builds up to 1.0.3. The exe starts, videos and WebP convert, both previews play, and an applied WebP loops correctly in Teams.
-- [x] CI on `windows-latest` builds the app and runs every test on .NET Framework 4.8 and .NET 10 with FFmpeg 9.1.
+- [x] CI on `windows-latest` builds the app and runs every test on .NET Framework 4.8 with FFmpeg 9.1.
 
 Still open:
 
@@ -251,18 +251,24 @@ Still open:
 
 ## 11. CI and releases
 
-The workflows only wire up the shared ones in `Florian-Noever/Florian-Noever` at `@v1`, following Cursor-Installer-Creator's layout. All building, checking and uploading lives in the shared workflows (see that repository's `.github/CI.md`).
+The workflows only wire up the shared .NET Framework workflows in `Florian-Noever/Florian-Noever` at `@v1`, following Cursor-Installer-Creator's layout.
 
+- **Shared workflows:** `dotnet-framework-ci.yml` and `dotnet-framework-publish.yml`, built on the `dotnet-framework-pack` action, are the counterparts of `tool-ci.yml`, `tool-publish.yml` and `tool-pack` in `Der-Floh/Der-Floh`.
+  - They share the same MSBuild build with the runner's Visual Studio, the same exe checks and the same release upload.
+  - The Florian-Noever versions also install the .NET SDK and can run an optional `test-project`.
 - **`ci.yml`** (pushes to `main` and pull requests) has three jobs:
   - `tests.yml`;
-  - `dotnet-framework-ci.yml`, which builds `src/TeamsLoopBGSwap.App` with the MSBuild of the runner's Visual Studio, stamps it `0.0.0-ci.<run>`, fails if a DLL would ship next to the exe, and keeps the exe for 14 days;
+  - `dotnet-framework-ci.yml`, which builds `src/TeamsLoopBGSwap.App` as `0.0.0-ci.<run>`, fails if a DLL would ship next to the exe, and keeps the exe for 14 days;
   - `dependabot-automerge.yml`, which squash-merges Dependabot's minor and patch updates once both other jobs pass.
 - **`publish.yml`** runs when a release is published. It runs `tests.yml`, then `dotnet-framework-publish.yml`, which:
   - resolves the version from the tag (`v1.2.3` or `v1.2.3-beta.1`);
   - builds with `-p:Version`;
   - checks that the exe's product version matches the tag;
   - uploads the exe to the release and attests it, since the repository is public.
-- **`tests.yml`** is local because the shared workflows don't install FFmpeg, so their `test-project` step would skip every conversion test. It installs FFmpeg with Chocolatey and runs `dotnet test --project tests/TeamsLoopBGSwap.Core.Tests`, which covers net48 and net10.0 on Windows. The shared workflows therefore get no `test-project`, so the tests don't run twice.
-- **.NET 10 SDK:** the shared `setup-dotnet` installs 10.0.x, and the MSBuild build resolves the SDK through `global.json`. So the repository pins 10.0.100 with `latestFeature`, as Cursor-Installer-Creator does.
-- **Dependabot** updates GitHub Actions and NuGet weekly. The Microsoft.Extensions, Microsoft.Bcl and System.Text.Json updates come as one group, and the xunit.v3 updates as another.
+- **`tests.yml`** keeps .NET Framework 4.8 throughout, as the tool workflows do:
+  - it installs FFmpeg with Chocolatey;
+  - it builds the test project with `microsoft/setup-msbuild` and the runner's Visual Studio;
+  - it runs the net48 test exe directly.
 
+  It is local because the shared workflows don't install FFmpeg, so their `test-project` step would skip every conversion test. The shared workflows therefore get no `test-project`, so the tests don't run twice.
+- **Dependabot** updates GitHub Actions and NuGet weekly. The Microsoft.Extensions, Microsoft.Bcl and System.Text.Json updates come as one group, and the xunit.v3 updates as another.

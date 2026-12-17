@@ -45,7 +45,7 @@ Backups are never deleted automatically. If Teams replaces a file you had swappe
 
 ## Building
 
-You need the **.NET 10 SDK** (Visual Studio 2026 or the `dotnet` CLI).
+Everything targets .NET Framework 4.8. The app and the tests are `net48`, and the shared library is `netstandard2.0`. The projects are SDK-style, so building them needs Visual Studio 2026 or the .NET 10 SDK, which `global.json` pins.
 
 ```bash
 dotnet build TeamsLoopBGSwap.slnx -c Release
@@ -53,17 +53,13 @@ dotnet build TeamsLoopBGSwap.slnx -c Release
 
 The result is `src/TeamsLoopBGSwap.App/bin/Release/net48/TeamsLoopBGSwap.exe`, a single file. The `.exe.config` next to it only holds binding redirects and is optional.
 
+The tests (xUnit v3) build into a .NET Framework 4.8 console runner, `tests/TeamsLoopBGSwap.Core.Tests/bin/Release/net48/TeamsLoopBGSwap.Core.Tests.exe`. Run it directly, or on Windows use:
+
 ```bash
 dotnet test --project tests/TeamsLoopBGSwap.Core.Tests -c Release
 ```
 
-The conversion tests run the real FFmpeg found on PATH, and are skipped if there is none. On Windows the tests run on both .NET Framework 4.8 and .NET 10.
-
-On Linux or macOS you can still run the .NET Framework 4.8 tests with Mono, which catches bugs that only happen on .NET Framework:
-
-```bash
-dotnet build tests/TeamsLoopBGSwap.Core.Tests -c Release -p:IncludeNetFramework=true
-```
+The conversion tests run the real FFmpeg found on PATH, and are skipped if there is none. On Linux or macOS, run the same exe with Mono:
 
 ```bash
 cd tests/TeamsLoopBGSwap.Core.Tests/bin/Release/net48 && mono TeamsLoopBGSwap.Core.Tests.exe
@@ -71,13 +67,13 @@ cd tests/TeamsLoopBGSwap.Core.Tests/bin/Release/net48 && mono TeamsLoopBGSwap.Co
 
 ## CI and releases
 
-The workflows call the shared ones in [Florian-Noever/Florian-Noever](https://github.com/Florian-Noever/Florian-Noever/blob/main/.github/CI.md):
+The workflows call the shared .NET Framework workflows in [Florian-Noever/Florian-Noever](https://github.com/Florian-Noever/Florian-Noever/blob/main/.github/CI.md). They correspond to `tool-ci.yml` and `tool-publish.yml` in Der-Floh's shared CI:
 
 | Workflow | When | What it does |
 |---|---|---|
 | `ci.yml` | Pushes to `main` and pull requests | Runs `tests.yml` and the shared `dotnet-framework-ci.yml`. The shared workflow builds the exe with MSBuild as `0.0.0-ci.<run>`, checks that no DLL ships next to it, and keeps it as an artifact for 14 days. It also merges Dependabot's minor and patch updates once both jobs pass. |
 | `publish.yml` | A GitHub release is published | Runs `tests.yml`, then the shared `dotnet-framework-publish.yml`. That workflow builds the exe from the release tag, checks that the exe carries the tag's version, and uploads `TeamsLoopBGSwap.exe` to the release with a build-provenance attestation. |
-| `tests.yml` | Called by both | Installs FFmpeg and runs every test on .NET Framework 4.8 and .NET 10. The shared workflows don't install FFmpeg, so they would skip the conversion tests. |
+| `tests.yml` | Called by both | Installs FFmpeg, builds the tests with the MSBuild of the runner's Visual Studio, and runs them on .NET Framework 4.8. The shared workflows don't install FFmpeg, so they would skip the conversion tests. |
 
 To release, publish a GitHub release whose tag is the version, such as `v1.2.3` or `v1.2.3-beta.1`. The tag sets the exe's version, so `Directory.Build.props` doesn't need a bump. Don't turn on immutable releases, because the exe is attached after the release is published.
 
