@@ -1,0 +1,36 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install FFmpeg for the conversion tests
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Build
+        run: dotnet build TeamsLoopBGSwap.slnx -c Release
+
+      - name: Test
+        run: dotnet test --project tests/TeamsLoopBGSwap.Core.Tests -c Release --no-build
+
+      - name: Single-file smoke check
+        shell: pwsh
+        run: |
+          $out = "src/TeamsLoopBGSwap.App/bin/Release/net48"
+          $dlls = Get-ChildItem $out -Filter *.dll
+          if ($dlls) { throw "Unexpected DLLs next to the exe: $($dlls.Name -join ', ')" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeamsLoopBGSwap
+          path: src/TeamsLoopBGSwap.App/bin/Release/net48/TeamsLoopBGSwap.exe

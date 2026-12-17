@@ -1,0 +1,280 @@
+<UserControl
+    x:Class="TeamsLoopBGSwap.App.Views.Pages.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:TeamsLoopBGSwap.App.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+    d:DesignHeight="1200"
+    d:DesignWidth="1100"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="SettingTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style BasedOn="{StaticResource DefaultUiCardControlStyle}" TargetType="ui:CardControl">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1000" Margin="24,4,24,32">
+            <StackPanel Orientation="Horizontal">
+                <ui:Button
+                    Margin="0,0,12,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Back"
+                    Appearance="Transparent"
+                    BorderThickness="0"
+                    Command="{Binding DataContext.GoBackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Icon="{ui:SymbolIcon ArrowLeft24}"
+                    ToolTip="Back" />
+                <ui:TextBlock FontTypography="Title" Text="Settings" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Appearance" />
+            <ui:CardControl Icon="{ui:SymbolIcon Color24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="App theme" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="Follows Windows by default, including your accent colour" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox
+                    MinWidth="220"
+                    AutomationProperties.Name="App theme"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{Binding Themes}"
+                    SelectedValue="{Binding Theme}"
+                    SelectedValuePath="Value" />
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="FFmpeg" />
+            <ui:CardControl Icon="{ui:SymbolIcon WindowConsole20}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="FFmpeg" />
+                            <Border
+                                Margin="8,0,0,0"
+                                Padding="8,1"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                CornerRadius="10">
+                                <TextBlock FontSize="12" Text="{Binding FfmpegStatus}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFfmpegFound}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            FontFamily="{StaticResource MonospaceFont}"
+                            Style="{StaticResource SecondaryText}"
+                            Text="{Binding FfmpegPath}" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            Style="{StaticResource SecondaryText}"
+                            Text="{Binding FfmpegCapabilities}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Appearance="Primary"
+                        Command="{Binding InstallFfmpegCommand}"
+                        Content="Install…"
+                        Visibility="{Binding IsFfmpegFound, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Command="{Binding DetectFfmpegCommand}"
+                        Content="Detect again" />
+                    <ui:Button Command="{Binding BrowseFfmpegCommand}" Content="Browse…" />
+                </StackPanel>
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Microsoft Teams" />
+            <ui:CardControl Icon="{ui:SymbolIcon Folder24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Backgrounds folder" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            FontFamily="{StaticResource MonospaceFont}"
+                            Style="{StaticResource SecondaryText}"
+                            Text="{Binding TeamsFolder}" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            Style="{StaticResource SecondaryText}"
+                            Text="{Binding TeamsFolderHint}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Command="{Binding OpenTeamsFolderCommand}"
+                        Content="Open" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Command="{Binding ChooseTeamsFolderCommand}"
+                        Content="Change…" />
+                    <ui:Button
+                        Command="{Binding UseAutomaticTeamsFolderCommand}"
+                        Content="Find automatically"
+                        Visibility="{Binding IsTeamsFolderOverridden, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Conversion" />
+            <ui:CardControl Icon="{ui:SymbolIcon ScaleFill24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Scaling" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="How your file is fitted to the size of the Teams video it replaces" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox
+                    MinWidth="220"
+                    AutomationProperties.Name="Scaling"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{Binding ScaleModes}"
+                    SelectedValue="{Binding ScaleMode}"
+                    SelectedValuePath="Value" />
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon Timer24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Frame timing for animated images" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="Exact keeps every frame's own duration (variable frame rate). Use constant only if Teams stutters." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox
+                    MinWidth="220"
+                    AutomationProperties.Name="Frame timing"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{Binding FrameTimings}"
+                    SelectedValue="{Binding FrameTiming}"
+                    SelectedValuePath="Value" />
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon Sparkle24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Quality" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="H.264 CRF. Lower is sharper but makes a bigger file." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <Slider
+                        Width="200"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Quality"
+                        IsSnapToTickEnabled="True"
+                        Maximum="{x:Static vm:SettingsViewModel.MaximumCrf}"
+                        Minimum="{x:Static vm:SettingsViewModel.MinimumCrf}"
+                        TickFrequency="1"
+                        Value="{Binding Crf, Delay=400}" />
+                    <TextBlock
+                        Width="56"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource MonospaceFont}"
+                        Style="{StaticResource SecondaryText}"
+                        Text="{Binding CrfText}" />
+                </StackPanel>
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon ColorBackground24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Background colour" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="MP4 has no transparency, so see-through pixels and letterbox bars get this colour" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox
+                    MinWidth="220"
+                    AutomationProperties.Name="Background colour"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{Binding BackgroundFills}"
+                    SelectedValue="{Binding BackgroundFill}"
+                    SelectedValuePath="Value" />
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon TopSpeed24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Video frame rate limit" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="High frame rates cost Teams CPU during calls. Animated images always keep their timing." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox
+                    MinWidth="220"
+                    AutomationProperties.Name="Video frame rate limit"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{Binding FrameRateLimits}"
+                    SelectedValue="{Binding FrameRateLimit}"
+                    SelectedValuePath="Value" />
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon ResizeImage24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Sharp pixels" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="Scale without smoothing. Best for pixel-art GIFs." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch
+                    AutomationProperties.Name="Sharp pixels"
+                    IsChecked="{Binding PixelArtScaling}"
+                    OffContent="Off"
+                    OnContent="On" />
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Backups" />
+            <ui:CardControl Icon="{ui:SymbolIcon Archive24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Backup folder" />
+                        <TextBlock
+                            Margin="0,2,0,0"
+                            FontFamily="{StaticResource MonospaceFont}"
+                            Style="{StaticResource SecondaryText}"
+                            Text="{Binding BackupsFolder}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding OpenBackupsFolderCommand}" Content="Open folder" />
+            </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon ArrowCounterclockwise24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="Restore all originals" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding Swap.BackupSummary}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding Swap.RestoreAllCommand}" Content="Restore all…" />
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="About" />
+            <ui:CardControl Icon="{ui:SymbolIcon Info24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingTitle}">
+                            <Run Text="TeamsLoopBGSwap" />
+                            <Run Text="{Binding Version, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource SecondaryText}" Text=".NET Framework 4.8 · WPF UI · one portable .exe · not affiliated with Microsoft" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding OpenLogsFolderCommand}" Content="Open log folder" />
+            </ui:CardControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
