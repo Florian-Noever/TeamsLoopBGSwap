@@ -18,6 +18,8 @@ internal sealed class FfprobeFormat
 
 internal sealed class FfprobeStream
 {
+    public int Index { get; set; }
+
     public string? CodecType { get; set; }
 
     public string? CodecName { get; set; }

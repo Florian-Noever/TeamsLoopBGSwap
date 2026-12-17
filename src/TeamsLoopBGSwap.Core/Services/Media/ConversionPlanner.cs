@@ -102,7 +102,12 @@ public sealed class ConversionPlanner : IConversionPlanner
     {
         var color = options.BackgroundFill == BackgroundFill.White ? "white" : "black";
         var graph = new StringBuilder();
-        var input = "[0:v:0]";
+        var input = "[0:" + MediaValues.Invariant(source.StreamIndex) + "]";
+        if (source.AlphaStreamIndex is { } alphaStream)
+        {
+            input += "[0:" + MediaValues.Invariant(alphaStream) + "]alphamerge,";
+        }
+
         if (source.HasAlpha)
         {
             graph.Append(input)
@@ -129,6 +134,8 @@ public sealed class ConversionPlanner : IConversionPlanner
         }
 
         chain.Add("setsar=1");
+        // FFmpeg 9 keeps a full-range source's colour range (yuvj420p) unless the range is converted explicitly.
+        chain.Add("scale=out_range=tv");
         chain.Add("format=yuv420p");
         return graph.Append(input).Append(string.Join(",", chain)).Append("[v]").ToString();
     }

@@ -31,14 +31,24 @@ public sealed class ConversionPlannerTests
     {
         var graph = FilterGraph(_planner.Plan(AnimatedGif(), VideoTarget.Default, new ConversionOptions { BackgroundFill = BackgroundFill.White }, Ffmpeg));
 
-        graph.Should().StartWith("[0:v:0]format=rgba,split[fg][base];[base]drawbox=c=white:replace=1:t=fill[bg];[bg][fg]overlay=format=auto[flat];[flat]");
-        graph.Should().EndWith("setsar=1,format=yuv420p[v]");
+        graph.Should().StartWith("[0:0]format=rgba,split[fg][base];[base]drawbox=c=white:replace=1:t=fill[bg];[bg][fg]overlay=format=auto[flat];[flat]");
+        graph.Should().EndWith("setsar=1,scale=out_range=tv,format=yuv420p[v]");
     }
+
+    [Fact]
+    public void The_probed_stream_is_converted_rather_than_the_first_one() =>
+        FilterGraph(_planner.Plan(AnimatedGif() with { StreamIndex = 1 }, VideoTarget.Default, new ConversionOptions(), Ffmpeg))
+            .Should().StartWith("[0:1]");
+
+    [Fact]
+    public void A_separate_alpha_stream_is_merged_before_flattening() =>
+        FilterGraph(_planner.Plan(AnimatedGif() with { StreamIndex = 2, AlphaStreamIndex = 3 }, VideoTarget.Default, new ConversionOptions(), Ffmpeg))
+            .Should().StartWith("[0:2][0:3]alphamerge,format=rgba,split[fg][base];");
 
     [Fact]
     public void Opaque_sources_are_not_flattened() =>
         FilterGraph(_planner.Plan(AnimatedGif(hasAlpha: false), VideoTarget.Default, new ConversionOptions(), Ffmpeg))
-            .Should().StartWith("[0:v:0]scale=").And.NotContain("overlay");
+            .Should().StartWith("[0:0]scale=").And.NotContain("overlay");
 
     [Theory]
     [InlineData(ScaleMode.Fill, false, "scale=1920:1080:force_original_aspect_ratio=increase:force_divisible_by=2:flags=lanczos,crop=1920:1080")]

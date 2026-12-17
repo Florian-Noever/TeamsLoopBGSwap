@@ -13,6 +13,10 @@ public sealed record MediaInfo
 
     public required MediaKind Kind { get; init; }
 
+    public int StreamIndex { get; init; }
+
+    public int? AlphaStreamIndex { get; init; }
+
     public required string FormatName { get; init; }
 
     public required string CodecName { get; init; }

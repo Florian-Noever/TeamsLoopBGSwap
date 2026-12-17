@@ -2,12 +2,11 @@
 
 > A portable Windows tool (one `.exe`) that replaces the built-in **animated** backgrounds of the new Microsoft Teams client with your own videos or animated images, and restores the originals.
 >
-> Status, 17 Dec 2026: **version 1.0.4.**
+> Status, 17 Dec 2026: **version 1.0.5.**
 >
-> - The Core library and its 84 tests pass on Linux with FFmpeg 6.1 and 9.1, both on .NET 11 and on .NET Framework 4.8 under Mono. Animated WebP needs FFmpeg 9.
+> - The Core library and its 91 tests pass on Linux with FFmpeg 6.1 and 9.1, both on .NET 11 and on .NET Framework 4.8 under Mono. Animated WebP needs FFmpeg 9.
 > - The WPF app compiles in Release with analyzers on and warnings treated as errors.
 > - It has **not been run on Windows yet** (see §9).
-> - Known issue: animated AVIF converts with FFmpeg 6.1, but FFmpeg 9.1 shows the file's cover image as the first video stream and the animation as a second one. The app reads the first stream, so it rejects the file as a still image.
 
 ## 1. Decisions after the review
 
@@ -132,7 +131,7 @@ A hit counts as valid when `ffprobe` sits next to it and `-version`, `-encoders`
 
 ```
 -filter_complex "[0:v:0]format=rgba,split[fg][base];[base]drawbox=c=black:replace=1:t=fill[bg];[bg][fg]overlay=format=auto[flat];
-                 [flat]scale=W:H:force_original_aspect_ratio=increase:force_divisible_by=2:flags=lanczos,crop=W:H,setsar=1,format=yuv420p[v]"
+                 [flat]scale=W:H:force_original_aspect_ratio=increase:force_divisible_by=2:flags=lanczos,crop=W:H,setsar=1,scale=out_range=tv,format=yuv420p[v]"
 -map [v] -fps_mode passthrough -enc_time_base 1:1000 -frames:v N
 -c:v libx264 -preset slow -crf 20 -profile:v high -tune animation -bf 0 -pix_fmt yuv420p -an -sn -dn -map_metadata -1 -movflags +faststart
 ```
@@ -144,6 +143,11 @@ What testing showed:
 - With `-bf 0`, the packet durations including the **last** frame's come out exact (for example 20/50/100/150/1000 ms and a 1.32 s total).
 - The validator compares the **displayed** frame durations (timestamp deltas, plus stream end minus the last timestamp) with ±2 ms tolerance. ffprobe's per-frame `duration_time` is not reliable for MP4s.
 - Source frame durations also come from timestamp deltas. Only the last frame uses `duration_time`. The GIF and WebP demuxers show frames of 10 ms or less for 100 ms, like browsers, and the timestamps reflect that. The WebP decoder still reports the raw durations, so a WebP with 10 ms frames failed validation in 1.0.3. One limit remains: if a WebP's **last** frame is 10 ms or shorter, it keeps that short duration, because ffmpeg encodes the last frame with the decoder's raw value.
+- **Animated AVIF has several video streams.** FFmpeg 6.1 shows the animation, plus a gray alpha stream when the file is transparent. FFmpeg 9.1 also puts the cover image, and its alpha, in front as one-frame streams. Reading the first stream made 1.0.4 reject every animated AVIF as a still image on FFmpeg 9.1.
+  - The probe now takes the video stream with the most frames; on a tie it takes the first, which is the color stream.
+  - The filter graph uses that stream's index, `[0:N]`.
+  - A gray stream with the same frame count and size is merged back with `alphamerge` before flattening. Without it, transparent areas showed whatever color was stored under them.
+- **Colour range:** FFmpeg 9.1 keeps a full-range source's colour range, so a full-range AVIF came out as `yuvj420p`. `scale=out_range=tv` before the final `format=yuv420p` gives limited-range output on every version. This also covers full-range videos, such as OBS recordings.
 
 **Other cases**
 
@@ -183,7 +187,7 @@ The UI follows the preview without the Teams-running parts.
   | Backups | Folder, Restore all |
   | About | Version, log folder |
 
-## 8. Tests (84)
+## 8. Tests (91)
 
 **Unit tests**
 
@@ -195,6 +199,7 @@ The UI follows the preview without the Teams-running parts.
 - Backup and restore state machine on MockFileSystem: apply, restore, apply twice, "updated by Teams", restore all, missing backup, missing output, manifest reload.
 - Settings round trip and corrupt file.
 - Every Core service registration can be built (`ValidateOnBuild`).
+- The stream with the most frames is used, rather than an AVIF cover image. A matching gray stream becomes the alpha. The filter graph uses those stream indexes.
 - Preview timing: frame lookup by elapsed time, wrap-around, zero-length frames; preview size versus the memory budget; frame collection across partial writes.
 - Source frame durations follow the timestamps that ffmpeg encodes (WebP frames of 10 ms or less).
 
@@ -203,12 +208,15 @@ The UI follows the preview without the Teams-running parts.
 - GIF (20/50/100/150/1000 ms with transparency), APNG (40/80/120/500 ms) and animated WebP (60/120/240 ms, FFmpeg 9+) keep their exact frame durations.
 - Constant mode keeps the loop length.
 - A 60 fps video with audio comes out at 30 fps without audio.
+- A full-range video comes out in limited range (`yuv420p`); FFmpeg 9.1 made it `yuvj420p` before 1.0.5.
 - Still images are recognised.
 - Thumbnails and preview copies are created.
 - WebP frames of 10, 0 and 5 ms come out as 100 ms each (FFmpeg 9+).
 - Preview frames decoded from a converted GIF: 5 distinct frames with 20/50/100/150/1000 ms.
+- Animated AVIF (20/50/100/150/1000 ms) keeps its exact frame durations on FFmpeg 6.1 and 9.1.
+- In a transparent AVIF, the transparent areas take the background colour (white in the test), not the magenta stored under them.
 
-The same tests also run on net48. On Linux this works under Mono 6.8 when built with `-p:IncludeNetFramework=true`: 84 passed with FFmpeg 9.1, and 82 passed with 2 skipped with FFmpeg 6.1 (animated WebP needs FFmpeg 9). This run catches bugs that only happen on .NET Framework. With the 1.0.2 `PipeTarget.Merge` code put back, the four conversion tests fail with the `NotSupportedException` users saw.
+The same tests also run on net48. On Linux this works under Mono 6.8 when built with `-p:IncludeNetFramework=true`: 91 passed with FFmpeg 9.1, and 89 passed with 2 skipped with FFmpeg 6.1 (animated WebP needs FFmpeg 9). This run catches bugs that only happen on .NET Framework. With the 1.0.2 `PipeTarget.Merge` code put back, the four conversion tests fail with the `NotSupportedException` users saw.
 
 ## 9. Not verified yet (needs Windows)
 

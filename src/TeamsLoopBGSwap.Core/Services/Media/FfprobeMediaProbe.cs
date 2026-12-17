@@ -32,13 +32,19 @@ public sealed class FfprobeMediaProbe(IProcessRunner processRunner, IFileSystem 
             ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", fullPath],
             cancellationToken).ConfigureAwait(false);
 
-        var video = output.Streams.FirstOrDefault(stream => stream.CodecType == "video" && stream.Disposition?.AttachedPic != 1)
+        // Newer FFmpeg shows an animated AVIF's cover image as a one-frame stream ahead of the animation itself.
+        var video = output.Streams
+            .Where(stream => stream.CodecType == "video" && stream.Disposition?.AttachedPic != 1)
+            .OrderByDescending(stream => MediaValues.ParseInt(stream.NbFrames) ?? 0)
+            .ThenByDescending(stream => MediaValues.ParseSeconds(stream.Duration) ?? TimeSpan.Zero)
+            .FirstOrDefault()
             ?? throw new MediaProbeException($"“{fileSystem.Path.GetFileName(fullPath)}” has no video or image stream.");
 
         var formatName = output.Format?.FormatName ?? string.Empty;
         var isImage = IsImage(formatName, video.CodecName, fullPath);
+        var alpha = isImage ? FindAlphaStream(output.Streams, video) : null;
         var frameDurations = isImage
-            ? await ProbeFrameDurationsAsync(ffmpeg, fullPath, cancellationToken).ConfigureAwait(false)
+            ? await ProbeFrameDurationsAsync(ffmpeg, fullPath, video.Index, cancellationToken).ConfigureAwait(false)
             : [];
 
         var kind = !isImage ? MediaKind.Video : frameDurations.Count > 1 ? MediaKind.AnimatedImage : MediaKind.StillImage;
@@ -50,6 +56,8 @@ public sealed class FfprobeMediaProbe(IProcessRunner processRunner, IFileSystem 
         {
             FilePath = fullPath,
             Kind = kind,
+            StreamIndex = video.Index,
+            AlphaStreamIndex = alpha?.Index,
             FormatName = formatName,
             CodecName = video.CodecName ?? "unknown",
             Width = video.Width ?? 0,
@@ -60,17 +68,17 @@ public sealed class FfprobeMediaProbe(IProcessRunner processRunner, IFileSystem 
             FrameRate = MediaValues.ParseRate(video.AvgFrameRate) ?? MediaValues.ParseRate(video.RFrameRate),
             FrameCount = isImage ? frameDurations.Count : MediaValues.ParseInt(video.NbFrames),
             FrameDurations = frameDurations,
-            HasAlpha = HasAlpha(video.PixFmt),
+            HasAlpha = alpha is not null || HasAlpha(video.PixFmt),
             HasAudio = output.Streams.Any(stream => stream.CodecType == "audio"),
             IsHdr = video.ColorTransfer is { } transfer && HdrTransfers.Contains(transfer)
         };
     }
 
-    public async Task<IReadOnlyList<TimeSpan>> ProbeFrameDurationsAsync(FfmpegInstallation ffmpeg, string path, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TimeSpan>> ProbeFrameDurationsAsync(FfmpegInstallation ffmpeg, string path, int streamIndex, CancellationToken cancellationToken = default)
     {
         var output = await RunFfprobeAsync(
             ffmpeg,
-            ["-v", "error", "-select_streams", "v:0", "-show_entries", "frame=best_effort_timestamp_time,pts_time,duration_time,pkt_duration_time", "-print_format", "json", path],
+            ["-v", "error", "-select_streams", MediaValues.Invariant(streamIndex), "-show_entries", "frame=best_effort_timestamp_time,pts_time,duration_time,pkt_duration_time", "-print_format", "json", path],
             cancellationToken).ConfigureAwait(false);
 
         var frames = output.Frames;
@@ -129,6 +137,16 @@ public sealed class FfprobeMediaProbe(IProcessRunner processRunner, IFileSystem 
 
         return durations;
     }
+
+    // AVIF keeps transparency in a separate gray stream that has the same frames as the color stream.
+    private static FfprobeStream? FindAlphaStream(IEnumerable<FfprobeStream> streams, FfprobeStream color) =>
+        streams.FirstOrDefault(stream =>
+            stream != color
+            && stream.CodecType == "video"
+            && stream.PixFmt is { } pixelFormat && pixelFormat.StartsWith("gray", StringComparison.OrdinalIgnoreCase)
+            && stream.NbFrames == color.NbFrames
+            && stream.Width == color.Width
+            && stream.Height == color.Height);
 
     private static bool IsImage(string formatName, string? codecName, string path) =>
         formatName.Split(',').Any(ImageFormats.Contains)

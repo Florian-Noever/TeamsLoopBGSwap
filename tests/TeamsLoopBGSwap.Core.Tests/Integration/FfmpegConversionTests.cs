@@ -77,6 +77,39 @@ public sealed class FfmpegConversionTests : IDisposable
     }
 
     [Fact]
+    public async Task Animated_avif_frame_timing_is_kept_exactly()
+    {
+        var ffmpeg = RequireFfmpeg();
+        var source = await _probe.ProbeAsync(ffmpeg, Asset("timing.avif"), Token);
+
+        source.Kind.Should().Be(MediaKind.AnimatedImage);
+        Milliseconds(source.FrameDurations).Should().Equal(20, 50, 100, 150, 1000);
+
+        var output = await ConvertAsync(ffmpeg, source, new ConversionOptions());
+        var presented = await _probe.ProbePresentedFrameDurationsAsync(ffmpeg, output.FilePath, Token);
+
+        Milliseconds(presented).Should().Equal(20, 50, 100, 150, 1000);
+    }
+
+    [Fact]
+    public async Task Transparent_avif_areas_get_the_background_colour()
+    {
+        var ffmpeg = RequireFfmpeg();
+        var source = await _probe.ProbeAsync(ffmpeg, Asset("alpha.avif"), Token);
+
+        source.HasAlpha.Should().BeTrue();
+        source.AlphaStreamIndex.Should().NotBeNull();
+        Milliseconds(source.FrameDurations).Should().Equal(20, 50, 100, 150, 1000);
+
+        var output = await ConvertAsync(ffmpeg, source, new ConversionOptions { BackgroundFill = BackgroundFill.White });
+        var presented = await _probe.ProbePresentedFrameDurationsAsync(ffmpeg, output.FilePath, Token);
+        var corner = await FirstPixelAsync(ffmpeg, output.FilePath);
+
+        Milliseconds(presented).Should().Equal(20, 50, 100, 150, 1000);
+        corner.Should().AllSatisfy(channel => channel.Should().BeGreaterThan(240));
+    }
+
+    [Fact]
     public async Task Webp_frames_of_10_ms_or_less_are_shown_for_100_ms_like_in_browsers()
     {
         var ffmpeg = RequireFfmpeg();
@@ -142,6 +175,17 @@ public sealed class FfmpegConversionTests : IDisposable
     }
 
     [Fact]
+    public async Task Full_range_videos_come_out_in_limited_range()
+    {
+        var ffmpeg = RequireFfmpeg();
+        var source = await _probe.ProbeAsync(ffmpeg, Asset("fullrange.mp4"), Token);
+
+        var output = await ConvertAsync(ffmpeg, source, new ConversionOptions());
+
+        output.PixelFormat.Should().Be("yuv420p");
+    }
+
+    [Fact]
     public async Task Still_images_are_recognised()
     {
         var ffmpeg = RequireFfmpeg();
@@ -193,6 +237,13 @@ public sealed class FfmpegConversionTests : IDisposable
 
     private static int[] Milliseconds(IEnumerable<TimeSpan> durations) =>
         [.. durations.Select(duration => (int)Math.Round(duration.TotalMilliseconds))];
+
+    private async Task<byte[]> FirstPixelAsync(FfmpegInstallation ffmpeg, string videoPath)
+    {
+        using var frames = new FrameCollectorStream(3, 1);
+        await _runner.RunToStreamAsync(ffmpeg.FfmpegPath, ["-v", "error", "-i", videoPath, "-frames:v", "1", "-vf", "format=rgb24,crop=1:1:0:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"], frames, Token);
+        return frames.Frames.Single();
+    }
 
     private async Task<MediaInfo> ConvertAsync(FfmpegInstallation ffmpeg, MediaInfo source, ConversionOptions options)
     {
