@@ -45,7 +45,7 @@ Backups are never deleted automatically. If Teams replaces a file you had swappe
 
 ## Building
 
-You need the **.NET 11 SDK** (Visual Studio 2026 or the `dotnet` CLI).
+You need the **.NET 10 SDK** (Visual Studio 2026 or the `dotnet` CLI).
 
 ```bash
 dotnet build TeamsLoopBGSwap.slnx -c Release
@@ -57,7 +57,7 @@ The result is `src/TeamsLoopBGSwap.App/bin/Release/net48/TeamsLoopBGSwap.exe`, a
 dotnet test --project tests/TeamsLoopBGSwap.Core.Tests -c Release
 ```
 
-The conversion tests run the real FFmpeg found on PATH, and are skipped if there is none. On Windows the tests run on both .NET Framework 4.8 and .NET 11.
+The conversion tests run the real FFmpeg found on PATH, and are skipped if there is none. On Windows the tests run on both .NET Framework 4.8 and .NET 10.
 
 On Linux or macOS you can still run the .NET Framework 4.8 tests with Mono, which catches bugs that only happen on .NET Framework:
 
@@ -68,6 +68,18 @@ dotnet build tests/TeamsLoopBGSwap.Core.Tests -c Release -p:IncludeNetFramework=
 ```bash
 cd tests/TeamsLoopBGSwap.Core.Tests/bin/Release/net48 && mono TeamsLoopBGSwap.Core.Tests.exe
 ```
+
+## CI and releases
+
+The workflows call the shared ones in [Florian-Noever/Florian-Noever](https://github.com/Florian-Noever/Florian-Noever/blob/main/.github/CI.md):
+
+| Workflow | When | What it does |
+|---|---|---|
+| `ci.yml` | Pushes to `main` and pull requests | Runs `tests.yml` and the shared `dotnet-framework-ci.yml`. The shared workflow builds the exe with MSBuild as `0.0.0-ci.<run>`, checks that no DLL ships next to it, and keeps it as an artifact for 14 days. It also merges Dependabot's minor and patch updates once both jobs pass. |
+| `publish.yml` | A GitHub release is published | Runs `tests.yml`, then the shared `dotnet-framework-publish.yml`. That workflow builds the exe from the release tag, checks that the exe carries the tag's version, and uploads `TeamsLoopBGSwap.exe` to the release with a build-provenance attestation. |
+| `tests.yml` | Called by both | Installs FFmpeg and runs every test on .NET Framework 4.8 and .NET 10. The shared workflows don't install FFmpeg, so they would skip the conversion tests. |
+
+To release, publish a GitHub release whose tag is the version, such as `v1.2.3` or `v1.2.3-beta.1`. The tag sets the exe's version, so `Directory.Build.props` doesn't need a bump. Don't turn on immutable releases, because the exe is attached after the release is published.
 
 ## How the exact frame timing works
 
