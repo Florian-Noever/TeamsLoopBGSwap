@@ -14,7 +14,7 @@
     <PackageVersion Include="Costura.Fody" Version="6.2.0" />
   </ItemGroup>
   <ItemGroup Label="Core">
-    <PackageVersion Include="CliWrap" Version="3.12.0" />
+    <PackageVersion Include="CliWrap" Version="3.12.1" />
     <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
